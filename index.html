@@ -44,9 +44,11 @@ button{font:inherit;cursor:pointer}
 <body>
 <header><img src="logo-cjd.jpg" alt="Construction Julien Dalpé"><b>Scanner</b>
 <select id="dest" aria-label="Envoyer vers"><option value="arsenal">Vers : Arsenal</option><option value="essai">Vers : essai</option></select></header>
+<div id="horsres" hidden style="background:#FFE600;color:#000;font-weight:700;font-size:13px;padding:6px 12px;text-align:center">Hors réseau : la lecture continue, la liste est gardée. Envoyez au retour du réseau.</div>
 <div id="cam"><video id="vid" playsinline muted autoplay></video><canvas id="ov"></canvas><div id="vise"></div><div id="nb">0 code</div><div id="dern"></div>
 <div id="go"><div><p>Pointez la caméra sur les étiquettes et promenez-vous : chaque code lu fait un bip et s'ajoute à la liste.</p><button class="btn pri" id="start" style="min-width:240px;min-height:60px">Démarrer la caméra</button><p id="goerr" style="margin-top:16px;color:#FFB3B3"></p></div></div></div>
 <div id="bas"><div id="liste"></div><p id="vide">Aucun code lu pour l'instant.</p>
+<form id="manf" style="display:flex;gap:8px;margin:0 0 8px"><input id="man" autocomplete="off" enterkeyhint="done" placeholder="Code illisible ? Tapez le numéro" style="flex:1;font:inherit;font-size:16px;border:1px solid #A6A6A9;border-radius:3px;padding:0 10px;min-height:46px"><button class="btn pri" style="min-height:46px">Ajouter</button></form>
 <div class="rang"><button class="btn pri" id="env" disabled>Envoyer au panier (0)</button><button class="btn sec" id="cop">Copier</button><button class="btn sec" id="vid0" aria-label="Vider la liste">Vider</button></div>
 <p id="msg"></p></div>
 <script src="zxing-reader.js"></script>
@@ -90,10 +92,13 @@ $('start').addEventListener('click',async()=>{ $('goerr').textContent='';
 const hex=s=>Array.from(new TextEncoder().encode(s),b=>b.toString(16).padStart(2,'0')).join('');
 const lien=()=>DEST[$('dest').value]+'#scan-'+hex(codes.join('\n'));
 function msg(t,err){ const m=$('msg'); m.textContent=t; m.className=err?'err':''; }
-$('env').addEventListener('click',()=>{ if(!codes.length) return; const u=lien(); try{ localStorage.setItem('scj-dernier',JSON.stringify(codes)); }catch(e){} const n=codes.length; codes=[]; save(); draw(); msg(n+' code'+(n>1?'s':'')+' envoyé'+(n>1?'s':'')+' à Arsenal.'); location.href=u; });
+$('env').addEventListener('click',()=>{ if(!codes.length) return; if(navigator.onLine===false) return msg('Pas de réseau : la liste est gardée. Touchez « Envoyer » au retour du réseau.',true); const u=lien(); try{ localStorage.setItem('scj-dernier',JSON.stringify(codes)); }catch(e){} const n=codes.length; codes=[]; save(); draw(); msg(n+' code'+(n>1?'s':'')+' envoyé'+(n>1?'s':'')+' à Arsenal.'); location.href=u; });
 $('cop').addEventListener('click',async()=>{ let l=codes; if(!l.length){ try{ l=JSON.parse(localStorage.getItem('scj-dernier')||'[]'); }catch(e){} } if(!l.length) return msg('Rien à copier.',true); const t=DEST[$('dest').value]+'#scan-'+hex(l.join('\n'));
   try{ await navigator.clipboard.writeText(t); msg('Copié : collez-le dans Arsenal (Scanner > Coller des codes).'); }catch(e){ msg('Copie refusée par le navigateur.',true); } });
 $('vid0').addEventListener('click',()=>{ if(!codes.length) return; codes=[]; save(); draw(); msg('Liste vidée.'); });
+$('manf').addEventListener('submit',e=>{ e.preventDefault(); const v=$('man').value.trim().replace(/\s+/g,''); if(!v) return; lu(v); $('man').value=''; $('man').blur(); });
+const res=()=>{ $('horsres').hidden=navigator.onLine!==false; }; addEventListener('online',res); addEventListener('offline',res); res();
+if('serviceWorker' in navigator){ navigator.serviceWorker.register('sw.js').catch(()=>{}); }
 draw();
 }
 </script>
