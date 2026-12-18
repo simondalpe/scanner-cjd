@@ -43,7 +43,7 @@ button{font:inherit;cursor:pointer}
 </head>
 <body>
 <header><img src="logo-cjd.jpg" alt="Construction Julien Dalpé"><b>Scanner</b>
-<select id="dest" aria-label="Envoyer vers"><option value="essai">Vers : essai</option><option value="arsenal">Vers : Arsenal</option></select></header>
+<select id="dest" aria-label="Envoyer vers"><option value="arsenal">Vers : Arsenal</option><option value="essai">Vers : essai</option></select></header>
 <div id="cam"><video id="vid" playsinline muted autoplay></video><canvas id="ov"></canvas><div id="vise"></div><div id="nb">0 code</div><div id="dern"></div>
 <div id="go"><div><p>Pointez la caméra sur les étiquettes et promenez-vous : chaque code lu fait un bip et s'ajoute à la liste.</p><button class="btn pri" id="start" style="min-width:240px;min-height:60px">Démarrer la caméra</button><p id="goerr" style="margin-top:16px;color:#FFB3B3"></p></div></div></div>
 <div id="bas"><div id="liste"></div><p id="vide">Aucun code lu pour l'instant.</p>
@@ -57,8 +57,8 @@ const FMT=['QRCode','DataMatrix','Code128','Code39','EAN-13','UPC-A'];
 const $=s=>document.getElementById(s);
 const vid=$('vid'), ov=$('ov'), ox=ov.getContext('2d');
 let codes=[]; try{ codes=JSON.parse(localStorage.getItem('scj-codes')||'[]'); }catch(e){}
-try{ $('dest').value=localStorage.getItem('scj-dest')||'essai'; }catch(e){}
-$('dest').addEventListener('change',()=>{ try{ localStorage.setItem('scj-dest',$('dest').value); }catch(e){} });
+try{ $('dest').value=localStorage.getItem('scj-dest2')||'arsenal'; }catch(e){}
+$('dest').addEventListener('change',()=>{ try{ localStorage.setItem('scj-dest2',$('dest').value); }catch(e){} });
 const save=()=>{ try{ localStorage.setItem('scj-codes',JSON.stringify(codes)); }catch(e){} };
 // texte compact : lien d'outil -> #outil-ID, lien de matériau -> #conso-ID, sinon le texte lu
 function compact(t){ t=String(t).trim(); let m=/#outil-([A-Za-z0-9_.~:@+-]+)/.exec(t); if(m) return '#outil-'+m[1]; m=/#conso-([A-Za-z0-9_.~:@+-]+)/.exec(t); if(m) return '#conso-'+m[1]; return t.slice(0,120); }
