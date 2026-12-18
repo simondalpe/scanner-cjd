@@ -49,7 +49,7 @@ button{font:inherit;cursor:pointer}
 <div id="go"><div><p>Pointez la caméra sur les étiquettes et promenez-vous : chaque code lu fait un bip et s'ajoute à la liste.</p><button class="btn pri" id="start" style="min-width:240px;min-height:60px">Démarrer la caméra</button><p id="goerr" style="margin-top:16px;color:#FFB3B3"></p></div></div></div>
 <div id="bas"><div id="liste"></div><p id="vide">Aucun code lu pour l'instant.</p>
 <form id="manf" style="display:flex;gap:8px;margin:0 0 8px"><input id="man" autocomplete="off" enterkeyhint="done" placeholder="Code illisible ? Tapez le numéro" style="flex:1;font:inherit;font-size:16px;border:1px solid #A6A6A9;border-radius:3px;padding:0 10px;min-height:46px"><button class="btn pri" style="min-height:46px">Ajouter</button></form>
-<div class="rang"><button class="btn pri" id="env" disabled>Envoyer au panier (0)</button><button class="btn sec" id="cop">Copier</button><button class="btn sec" id="vid0" aria-label="Vider la liste">Vider</button></div>
+<div class="rang"><button class="btn pri" id="env" disabled>Envoyer au panier (0)</button></div>
 <p id="msg"></p></div>
 <script src="zxing-reader.js"></script>
 <script>
@@ -57,15 +57,19 @@ button{font:inherit;cursor:pointer}
 const DEST={essai:'https://claude.ai/artifact/RfBpqDxnG98zuntTgLeZNL',arsenal:'https://claude.ai/artifact/929HK1YRUTmovLk7rCBm5k'};
 const FMT=['QRCode','DataMatrix','Code128','Code39','EAN-13','UPC-A'];
 const $=s=>document.getElementById(s);
+// mode selon l'écran d'Arsenal qui a ouvert le scanner : panier (défaut), inv = inventaire, rep = réparation, env = envoi d'une réquisition
+const MODE=({inv:'inv',rep:'rep',env:'env'})[new URLSearchParams(location.search).get('m')]||'pan';
+const MT={pan:['Scanner','Envoyer au panier'],inv:['Inventaire','Envoyer à l\'inventaire'],rep:['Réparation','Envoyer en réparation'],env:['Envoi','Envoyer à la réquisition']}[MODE];
+const KEY=MODE==='pan'?'scj-codes':'scj-codes-'+MODE;
 const vid=$('vid'), ov=$('ov'), ox=ov.getContext('2d');
-let codes=[]; try{ codes=JSON.parse(localStorage.getItem('scj-codes')||'[]'); }catch(e){}
+let codes=[]; try{ codes=JSON.parse(localStorage.getItem(KEY)||'[]'); }catch(e){} document.querySelector('header b').textContent=MT[0];
 try{ $('dest').value=localStorage.getItem('scj-dest2')||'arsenal'; }catch(e){}
 $('dest').addEventListener('change',()=>{ try{ localStorage.setItem('scj-dest2',$('dest').value); }catch(e){} });
-const save=()=>{ try{ localStorage.setItem('scj-codes',JSON.stringify(codes)); }catch(e){} };
+const save=()=>{ try{ localStorage.setItem(KEY,JSON.stringify(codes)); }catch(e){} };
 // texte compact : lien d'outil -> #outil-ID, lien de matériau -> #conso-ID, sinon le texte lu
 function compact(t){ t=String(t).trim(); let m=/#outil-([A-Za-z0-9_.~:@+-]+)/.exec(t); if(m) return '#outil-'+m[1]; m=/#conso-([A-Za-z0-9_.~:@+-]+)/.exec(t); if(m) return '#conso-'+m[1]; return t.slice(0,120); }
 function label(c){ let m=/^#outil-(.+)/.exec(c); if(m) return m[1]; m=/^#conso-(.+)/.exec(c); if(m) return 'Matériau '+m[1]; if(/^\d{9}$/.test(c)) return c.replace(/(\d{3})(\d{3})(\d{3})/,'$1 $2 $3'); return c.length>24?c.slice(0,22)+'…':c; }
-function draw(){ const n=codes.length; $('nb').textContent=n+' code'+(n>1?'s':''); $('env').textContent='Envoyer au panier ('+n+')'; $('env').disabled=!n; $('vide').style.display=n?'none':'block';
+function draw(){ const n=codes.length; $('nb').textContent=n+' code'+(n>1?'s':''); $('env').textContent=MT[1]+' ('+n+')'; $('env').disabled=!n; $('vide').style.display=n?'none':'block';
   const L=$('liste'); L.textContent=''; codes.slice().reverse().forEach(c=>{ const s=document.createElement('span'); s.className='code'; s.appendChild(document.createTextNode('✓ '+label(c))); const b=document.createElement('button'); b.textContent='×'; b.setAttribute('aria-label','Retirer '+label(c)); b.addEventListener('click',()=>{ codes=codes.filter(x=>x!==c); save(); draw(); }); s.appendChild(b); L.appendChild(s); }); }
 let AC=null; function son(ok){ try{ if(!AC) return; const t0=AC.currentTime; (ok?[[1320,0,.09]]:[[660,0,.05]]).forEach(([f,d,l])=>{ const o=AC.createOscillator(), g=AC.createGain(); o.type='square'; o.frequency.value=f; g.gain.setValueAtTime(.0001,t0+d); g.gain.exponentialRampToValueAtTime(ok?.25:.08,t0+d+.01); g.gain.exponentialRampToValueAtTime(.0001,t0+d+l); o.connect(g).connect(AC.destination); o.start(t0+d); o.stop(t0+d+l+.02); }); }catch(e){} }
 let hT=0; function annonce(txt,deja){ const d=$('dern'); d.textContent=txt; d.className=deja?'on deja':'on'; clearTimeout(hT); hT=setTimeout(()=>d.className='',900); if(!deja){ $('cam').classList.add('flash'); setTimeout(()=>$('cam').classList.remove('flash'),180); try{ navigator.vibrate&&navigator.vibrate(50); }catch(e){} } }
@@ -90,12 +94,9 @@ $('start').addEventListener('click',async()=>{ $('goerr').textContent='';
     document.addEventListener('visibilitychange',()=>{ if(document.hidden){ actif=false; } else if(vid.srcObject){ actif=true; boucle(); } });
   }catch(e){ $('start').textContent='Démarrer la caméra'; $('goerr').textContent=(e&&e.name==='NotAllowedError')?"Caméra refusée. iPhone : Réglages > Safari > Appareil photo > Autoriser, puis rechargez la page.":"La caméra n'a pas pu démarrer ("+((e&&(e.message||e.name))||'erreur')+")."; } });
 const hex=s=>Array.from(new TextEncoder().encode(s),b=>b.toString(16).padStart(2,'0')).join('');
-const lien=()=>DEST[$('dest').value]+'#scan-'+hex(codes.join('\n'));
+const lien=()=>DEST[$('dest').value]+'#scan-'+(MODE==='pan'?'':MODE+'-')+hex(codes.join('\n'));
 function msg(t,err){ const m=$('msg'); m.textContent=t; m.className=err?'err':''; }
-$('env').addEventListener('click',()=>{ if(!codes.length) return; if(navigator.onLine===false) return msg('Pas de réseau : la liste est gardée. Touchez « Envoyer » au retour du réseau.',true); const u=lien(); try{ localStorage.setItem('scj-dernier',JSON.stringify(codes)); }catch(e){} const n=codes.length; codes=[]; save(); draw(); msg(n+' code'+(n>1?'s':'')+' envoyé'+(n>1?'s':'')+' à Arsenal.'); location.href=u; });
-$('cop').addEventListener('click',async()=>{ let l=codes; if(!l.length){ try{ l=JSON.parse(localStorage.getItem('scj-dernier')||'[]'); }catch(e){} } if(!l.length) return msg('Rien à copier.',true); const t=DEST[$('dest').value]+'#scan-'+hex(l.join('\n'));
-  try{ await navigator.clipboard.writeText(t); msg('Copié : collez-le dans Arsenal (Scanner > Coller des codes).'); }catch(e){ msg('Copie refusée par le navigateur.',true); } });
-$('vid0').addEventListener('click',()=>{ if(!codes.length) return; codes=[]; save(); draw(); msg('Liste vidée.'); });
+$('env').addEventListener('click',()=>{ if(!codes.length) return; if(navigator.onLine===false) return msg('Pas de réseau : la liste est gardée. Touchez « Envoyer » au retour du réseau.',true); const u=lien(); const n=codes.length; codes=[]; save(); draw(); msg(n+' code'+(n>1?'s':'')+' envoyé'+(n>1?'s':'')+' à Arsenal.'); location.href=u; });
 $('manf').addEventListener('submit',e=>{ e.preventDefault(); const v=$('man').value.trim().replace(/\s+/g,''); if(!v) return; lu(v); $('man').value=''; $('man').blur(); });
 const res=()=>{ $('horsres').hidden=navigator.onLine!==false; }; addEventListener('online',res); addEventListener('offline',res); res();
 if('serviceWorker' in navigator){ navigator.serviceWorker.register('sw.js').catch(()=>{}); }
