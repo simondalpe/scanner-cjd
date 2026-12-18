@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="fr-CA">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Scanner CJD</title>
+<meta name="theme-color" content="#00833F">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Scanner CJD">
+<link rel="apple-touch-icon" href="icone-180.png">
+<link rel="manifest" href="manifest.webmanifest">
+<style>
+:root{--vert:#00833F;--vertf:#005C2C;--gris:#5E5F61;--clair:#F2F2F2;--rouge:#C8102E}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%;background:#000;color:#1A1A1A;font:16px/1.4 Inter,"Helvetica Neue",Arial,sans-serif;-webkit-tap-highlight-color:transparent}
+body{display:flex;flex-direction:column;height:100dvh;overflow:hidden}
+header{background:#fff;display:flex;align-items:center;gap:10px;padding:calc(env(safe-area-inset-top) + 6px) 12px 6px;border-bottom:4px solid var(--vert)}
+header img{height:30px}
+header b{font-size:17px;color:var(--vertf);flex:1}
+header select{font:inherit;font-size:14px;border:1px solid #A6A6A9;border-radius:3px;padding:4px 6px;background:#fff}
+#cam{position:relative;flex:1;overflow:hidden;background:#111}
+#cam video,#cam canvas{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+#cam.flash{box-shadow:inset 0 0 0 8px #22D36B}
+#vise{position:absolute;left:12%;right:12%;top:22%;bottom:22%;border:2px dashed rgba(255,255,255,.55);border-radius:6px;pointer-events:none}
+#nb{position:absolute;left:10px;bottom:10px;background:rgba(0,0,0,.7);color:#fff;font-weight:800;font-size:15px;padding:4px 10px;border-radius:3px}
+#dern{position:absolute;left:50%;top:12px;transform:translateX(-50%);background:var(--vert);color:#fff;font-weight:800;font-size:17px;padding:6px 14px;border-radius:3px;white-space:nowrap;opacity:0;transition:opacity .15s}
+#dern.on{opacity:1}#dern.deja{background:#5E5F61}
+#go{position:absolute;inset:0;display:grid;place-items:center;background:rgba(0,0,0,.75);color:#fff;text-align:center;padding:24px}
+#go p{max-width:340px;margin:0 auto 18px;font-size:16px}
+button{font:inherit;cursor:pointer}
+.btn{border:0;border-radius:3px;font-weight:800;font-size:17px;min-height:50px;padding:0 16px}
+.pri{background:var(--vert);color:#fff}.pri:disabled{background:#8CC7A5}
+.sec{background:#fff;color:#1A1A1A;border:1px solid #A6A6A9}
+#bas{background:#fff;padding:10px 12px calc(env(safe-area-inset-bottom) + 10px)}
+#liste{max-height:26dvh;overflow:auto;margin:0 0 8px;display:flex;flex-wrap:wrap;gap:6px}
+.code{display:inline-flex;align-items:center;gap:6px;background:var(--clair);border-radius:3px;padding:4px 4px 4px 9px;font-weight:700;font-size:15px}
+.code button{border:0;background:none;color:var(--gris);font-size:18px;width:30px;height:30px}
+#vide{color:var(--gris);font-size:14px;margin:2px 0 8px}
+.rang{display:flex;gap:8px}.rang .pri{flex:1}
+#msg{font-size:14px;margin:8px 0 0;color:var(--vertf)}
+#msg.err{color:var(--rouge)}
+</style>
+</head>
+<body>
+<header><img src="logo-cjd.jpg" alt="Construction Julien Dalpé"><b>Scanner</b>
+<select id="dest" aria-label="Envoyer vers"><option value="essai">Vers : essai</option><option value="arsenal">Vers : Arsenal</option></select></header>
+<div id="cam"><video id="vid" playsinline muted autoplay></video><canvas id="ov"></canvas><div id="vise"></div><div id="nb">0 code</div><div id="dern"></div>
+<div id="go"><div><p>Pointez la caméra sur les étiquettes et promenez-vous : chaque code lu fait un bip et s'ajoute à la liste.</p><button class="btn pri" id="start" style="min-width:240px;min-height:60px">Démarrer la caméra</button><p id="goerr" style="margin-top:16px;color:#FFB3B3"></p></div></div></div>
+<div id="bas"><div id="liste"></div><p id="vide">Aucun code lu pour l'instant.</p>
+<div class="rang"><button class="btn pri" id="env" disabled>Envoyer au panier (0)</button><button class="btn sec" id="cop">Copier</button><button class="btn sec" id="vid0" aria-label="Vider la liste">Vider</button></div>
+<p id="msg"></p></div>
+<script src="zxing-reader.js"></script>
+<script>
+{
+const DEST={essai:'https://claude.ai/artifact/RfBpqDxnG98zuntTgLeZNL',arsenal:'https://claude.ai/artifact/929HK1YRUTmovLk7rCBm5k'};
+const FMT=['QRCode','DataMatrix','Code128','Code39','EAN-13','UPC-A'];
+const $=s=>document.getElementById(s);
+const vid=$('vid'), ov=$('ov'), ox=ov.getContext('2d');
+let codes=[]; try{ codes=JSON.parse(localStorage.getItem('scj-codes')||'[]'); }catch(e){}
+try{ $('dest').value=localStorage.getItem('scj-dest')||'essai'; }catch(e){}
+$('dest').addEventListener('change',()=>{ try{ localStorage.setItem('scj-dest',$('dest').value); }catch(e){} });
+const save=()=>{ try{ localStorage.setItem('scj-codes',JSON.stringify(codes)); }catch(e){} };
+// texte compact : lien d'outil -> #outil-ID, lien de matériau -> #conso-ID, sinon le texte lu
+function compact(t){ t=String(t).trim(); let m=/#outil-([A-Za-z0-9_.~:@+-]+)/.exec(t); if(m) return '#outil-'+m[1]; m=/#conso-([A-Za-z0-9_.~:@+-]+)/.exec(t); if(m) return '#conso-'+m[1]; return t.slice(0,120); }
+function label(c){ let m=/^#outil-(.+)/.exec(c); if(m) return m[1]; m=/^#conso-(.+)/.exec(c); if(m) return 'Matériau '+m[1]; if(/^\d{9}$/.test(c)) return c.replace(/(\d{3})(\d{3})(\d{3})/,'$1 $2 $3'); return c.length>24?c.slice(0,22)+'…':c; }
+function draw(){ const n=codes.length; $('nb').textContent=n+' code'+(n>1?'s':''); $('env').textContent='Envoyer au panier ('+n+')'; $('env').disabled=!n; $('vide').style.display=n?'none':'block';
+  const L=$('liste'); L.textContent=''; codes.slice().reverse().forEach(c=>{ const s=document.createElement('span'); s.className='code'; s.appendChild(document.createTextNode('✓ '+label(c))); const b=document.createElement('button'); b.textContent='×'; b.setAttribute('aria-label','Retirer '+label(c)); b.addEventListener('click',()=>{ codes=codes.filter(x=>x!==c); save(); draw(); }); s.appendChild(b); L.appendChild(s); }); }
+let AC=null; function son(ok){ try{ if(!AC) return; const t0=AC.currentTime; (ok?[[1320,0,.09]]:[[660,0,.05]]).forEach(([f,d,l])=>{ const o=AC.createOscillator(), g=AC.createGain(); o.type='square'; o.frequency.value=f; g.gain.setValueAtTime(.0001,t0+d); g.gain.exponentialRampToValueAtTime(ok?.25:.08,t0+d+.01); g.gain.exponentialRampToValueAtTime(.0001,t0+d+l); o.connect(g).connect(AC.destination); o.start(t0+d); o.stop(t0+d+l+.02); }); }catch(e){} }
+let hT=0; function annonce(txt,deja){ const d=$('dern'); d.textContent=txt; d.className=deja?'on deja':'on'; clearTimeout(hT); hT=setTimeout(()=>d.className='',900); if(!deja){ $('cam').classList.add('flash'); setTimeout(()=>$('cam').classList.remove('flash'),180); try{ navigator.vibrate&&navigator.vibrate(50); }catch(e){} } }
+const dejaVu=new Map();
+function lu(t){ const c=compact(t); if(!c) return; if(codes.includes(c)){ const now=Date.now(); if(now-(dejaVu.get(c)||0)>2500){ dejaVu.set(c,now); annonce('Déjà dans la liste : '+label(c),true); } return; } codes.push(c); save(); draw(); annonce('✓ '+label(c)); son(true); }
+let W=null; async function zw(){ if(W) return W; const Z=window.ZXingWASM; await Z.prepareZXingModule({overrides:{locateFile:(p,pre)=>p.endsWith('.wasm')?new URL('zxing_reader.wasm',location.href).href:pre+p},fireImmediately:true}); return W=Z; }
+const cv=document.createElement('canvas'), cx=cv.getContext('2d',{willReadFrequently:true});
+function boxes(res){ const r=ov.getBoundingClientRect(); ov.width=r.width*devicePixelRatio; ov.height=r.height*devicePixelRatio; ox.clearRect(0,0,ov.width,ov.height); if(!res.length) return;
+  const vw=cv.width, vh=cv.height, s=Math.max(ov.width/vw,ov.height/vh), dx=(ov.width-vw*s)/2, dy=(ov.height-vh*s)/2;
+  ox.lineWidth=4*devicePixelRatio; ox.strokeStyle='#22D36B';
+  res.forEach(b=>{ const p=b.position; if(!p) return; ox.beginPath(); [p.topLeft,p.topRight,p.bottomRight,p.bottomLeft].forEach((q,i)=>{ const x=q.x*s+dx, y=q.y*s+dy; i?ox.lineTo(x,y):ox.moveTo(x,y); }); ox.closePath(); ox.stroke(); }); }
+let actif=false;
+async function boucle(){ if(!actif) return; const t0=performance.now();
+  if(vid.readyState>=2&&vid.videoWidth){ const sc=Math.min(1,1280/Math.max(vid.videoWidth,vid.videoHeight)); cv.width=Math.round(vid.videoWidth*sc); cv.height=Math.round(vid.videoHeight*sc); cx.drawImage(vid,0,0,cv.width,cv.height);
+    try{ const res=await W.readBarcodes(cx.getImageData(0,0,cv.width,cv.height),{formats:FMT,tryHarder:true,tryRotate:true,tryInvert:false,tryDownscale:true,maxNumberOfSymbols:6}); const ok=(res||[]).filter(r=>r.isValid!==false&&r.text); boxes(ok); ok.forEach(r=>lu(r.text)); }catch(e){} }
+  setTimeout(boucle,Math.max(40,90-(performance.now()-t0))); }
+$('start').addEventListener('click',async()=>{ $('goerr').textContent='';
+  try{ const A=window.AudioContext||window.webkitAudioContext; if(A&&!AC) AC=new A(); AC&&AC.resume&&AC.resume(); }catch(e){}
+  try{ $('start').textContent='Ouverture…'; await zw();
+    const st=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:{ideal:'environment'},width:{ideal:1920},height:{ideal:1080}}});
+    vid.srcObject=st; await vid.play(); $('go').style.display='none'; actif=true; boucle();
+    document.addEventListener('visibilitychange',()=>{ if(document.hidden){ actif=false; } else if(vid.srcObject){ actif=true; boucle(); } });
+  }catch(e){ $('start').textContent='Démarrer la caméra'; $('goerr').textContent=(e&&e.name==='NotAllowedError')?"Caméra refusée. iPhone : Réglages > Safari > Appareil photo > Autoriser, puis rechargez la page.":"La caméra n'a pas pu démarrer ("+((e&&(e.message||e.name))||'erreur')+")."; } });
+const hex=s=>Array.from(new TextEncoder().encode(s),b=>b.toString(16).padStart(2,'0')).join('');
+const lien=()=>DEST[$('dest').value]+'#scan-'+hex(codes.join('\n'));
+function msg(t,err){ const m=$('msg'); m.textContent=t; m.className=err?'err':''; }
+$('env').addEventListener('click',()=>{ if(!codes.length) return; const u=lien(); try{ localStorage.setItem('scj-dernier',JSON.stringify(codes)); }catch(e){} const n=codes.length; codes=[]; save(); draw(); msg(n+' code'+(n>1?'s':'')+' envoyé'+(n>1?'s':'')+' à Arsenal.'); location.href=u; });
+$('cop').addEventListener('click',async()=>{ let l=codes; if(!l.length){ try{ l=JSON.parse(localStorage.getItem('scj-dernier')||'[]'); }catch(e){} } if(!l.length) return msg('Rien à copier.',true); const t=DEST[$('dest').value]+'#scan-'+hex(l.join('\n'));
+  try{ await navigator.clipboard.writeText(t); msg('Copié : collez-le dans Arsenal (Scanner > Coller des codes).'); }catch(e){ msg('Copie refusée par le navigateur.',true); } });
+$('vid0').addEventListener('click',()=>{ if(!codes.length) return; codes=[]; save(); draw(); msg('Liste vidée.'); });
+draw();
+}
+</script>
+</body>
+</html>
