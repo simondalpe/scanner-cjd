@@ -28,8 +28,8 @@ body.is-and .and,body.is-ios .ios,body.is-autre .ios,body.is-autre .and{display:
 <img src="icone-512.png" alt="Icône Arsenal">
 <h1>Installer l'icône Arsenal</h1>
 <div class="ios">
-<a class="btn" href="arsenal.mobileconfig">Installer l'icône sur mon iPhone</a>
-<ol><li>Touche le bouton, puis <b>Autoriser</b>.</li>
+<a class="btn" id="inst" href="arsenal.mobileconfig">Installer l'icône sur mon iPhone</a>
+<ol><li>Touche le bouton, puis <b>Autoriser</b> (ou <b>Télécharger</b>).</li>
 <li>Ouvre <b>Réglages</b> › <b>Profil téléchargé</b> (en haut) › <b>Installer</b>. Entre ton code, puis Installer encore. La mention « non vérifié » est normale.</li>
 <li>L'icône <b>Arsenal</b> apparaît sur ton écran d'accueil. Ouvre-la, touche <b>Autoriser</b> pour la position, puis connecte-toi à Claude une fois.</li></ol>
 </div>
@@ -41,5 +41,13 @@ body.is-and .and,body.is-ios .ios,body.is-autre .ios,body.is-autre .and{display:
 </div>
 <p class="alt">Lien d'Arsenal : <a class="lien" href="https://claude.ai/artifact/929HK1YRUTmovLk7rCBm5k">claude.ai/artifact/929HK1YRUTmovLk7rCBm5k</a></p>
 </main>
-<script>{const u=navigator.userAgent;document.body.className=/Android/i.test(u)?'is-and':(/iPhone|iPad|iPod/i.test(u)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1))?'is-ios':'is-autre';}</script>
+<script>{
+/* GitHub Pages sert le .mobileconfig comme du texte : on le relit et on le remet à Safari avec le bon type, pour qu'iOS propose « Autoriser ». */
+const b=document.getElementById('inst');
+if(b) b.addEventListener('click',async e=>{ e.preventDefault();
+  try{ const r=await fetch('arsenal.mobileconfig',{cache:'no-store'}); const d=await r.arrayBuffer();
+    const u=URL.createObjectURL(new Blob([d],{type:'application/x-apple-aspen-config'}));
+    const a=document.createElement('a'); a.href=u; a.download='Arsenal.mobileconfig'; document.body.appendChild(a); a.click(); a.remove();
+  }catch(x){ location.href='arsenal.mobileconfig'; } });
+const u=navigator.userAgent;document.body.className=/Android/i.test(u)?'is-and':(/iPhone|iPad|iPod/i.test(u)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1))?'is-ios':'is-autre';}</script>
 </body></html>
