@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="fr-CA">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Arsenal</title>
+<meta name="theme-color" content="#00833F">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Arsenal">
+<style>
+:root{--vert:#00833F;--vertf:#005C2C;--gris:#5E5F61}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:#fff;color:#1A1A1A;font:16px/1.45 Inter,"Helvetica Neue",Arial,sans-serif}
+body{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;padding:calc(env(safe-area-inset-top) + 24px) 24px calc(env(safe-area-inset-bottom) + 24px);text-align:center}
+img{height:46px}
+h1{margin:0;font:400 30px Georgia,serif;color:var(--vertf)}
+#st{margin:0;max-width:320px;color:var(--gris)}
+.rond{width:42px;height:42px;border-radius:50%;border:4px solid #CFE6D8;border-top-color:var(--vert);animation:t 0.9s linear infinite}
+@keyframes t{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){.rond{animation:none}}
+a{display:block;min-width:260px;padding:14px 16px;border-radius:3px;background:var(--vert);color:#fff;font-weight:800;text-decoration:none}
+a.sec{background:#fff;color:var(--vertf);border:1px solid #A6A6A9;font-weight:600}
+[hidden]{display:none}
+</style>
+</head>
+<body>
+<img src="logo-cjd.jpg" alt="Construction Julien Dalpé">
+<h1>Arsenal</h1>
+<div class="rond" id="rond"></div>
+<p id="st">Lecture de votre position…</p>
+<a id="go" class="sec" href="#">Ouvrir Arsenal sans la position</a>
+<script>
+/* Page de démarrage d'Arsenal (Simon, 2026-12-20, option C) : l'app Claude refuse la position aux pages d'artifact.
+   L'icône Arsenal de l'écran d'accueil ouvre cette page dans Safari : elle lit le GPS (5 s au plus), puis ouvre Arsenal
+   avec #gps-<lat×1e6>-<lon×1e6>-<précision m>-<heure en s> (seul un #nom simple passe l'adresse d'un artifact ; « n » = négatif).
+   ?d=essai ouvre la copie d'essai. Sans position (refus, délai, hors réseau), Arsenal s'ouvre quand même. */
+{
+const DEST={arsenal:'https://claude.ai/artifact/929HK1YRUTmovLk7rCBm5k',essai:'https://claude.ai/artifact/RfBpqDxnG98zuntTgLeZNL'};
+const q=new URLSearchParams(location.search), base=DEST[q.get('d')]||DEST.arsenal;
+const st=document.getElementById('st'), go=document.getElementById('go');
+go.href=base;
+let fini=false;
+const enc=x=>{ const n=Math.round(x*1e6); return (n<0?'n':'')+Math.abs(n); };
+const ouvrir=(p,msg)=>{ if(fini) return; fini=true; st.textContent=msg;
+  const h=p?'#gps-'+enc(p.coords.latitude)+'-'+enc(p.coords.longitude)+'-'+Math.min(99999,Math.round(p.coords.accuracy||0))+'-'+Math.floor(Date.now()/1000):'';
+  location.replace(base+h); };
+const t=setTimeout(()=>ouvrir(null,'Position non lue à temps. Ouverture d\'Arsenal…'),6000);
+if(!navigator.geolocation){ clearTimeout(t); ouvrir(null,'Ouverture d\'Arsenal…'); }
+else navigator.geolocation.getCurrentPosition(
+  p=>{ clearTimeout(t); ouvrir(p,'Position lue. Ouverture d\'Arsenal…'); },
+  e=>{ clearTimeout(t); ouvrir(null,e&&e.code===1?'Position refusée. Ouverture d\'Arsenal… (Réglages › Safari › Position › Autoriser)':'Ouverture d\'Arsenal…'); },
+  {enableHighAccuracy:true,timeout:5000,maximumAge:120000});
+}
+</script>
+</body>
+</html>
