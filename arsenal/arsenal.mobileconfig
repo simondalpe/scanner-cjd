@@ -6,7 +6,7 @@
 	<array>
 		<dict>
 			<key>FullScreen</key>
-			<false/>
+			<true/>
 			<key>Icon</key>
 			<data>
 			iVBORw0KGgoAAAANSUhEUgAAAgAAAAIACAIAAAB7GkOtAADSeElE
@@ -1410,11 +1410,11 @@
 			<key>Precomposed</key>
 			<true/>
 			<key>URL</key>
-			<string>https://simondalpe.github.io/scanner-cjd/ouvrir.html</string>
+			<string>https://claude.ai/artifact/929HK1YRUTmovLk7rCBm5k</string>
 		</dict>
 	</array>
 	<key>PayloadDescription</key>
-	<string>Ajoute l'icône Arsenal à l'écran d'accueil. À l'ouverture, la position du cellulaire est lue puis Arsenal s'ouvre.</string>
+	<string>Ajoute l'icône Arsenal à l'écran d'accueil.</string>
 	<key>PayloadDisplayName</key>
 	<string>Arsenal (icône d'accueil)</string>
 	<key>PayloadIdentifier</key>
