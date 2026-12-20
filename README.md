@@ -11,4 +11,4 @@ Lecteur : zxing-wasm 2.2.4 (licence dans LICENSE-zxing-wasm.txt).
 
 ## Page de démarrage `ouvrir.html` (position du cellulaire)
 
-L'app Claude refuse la position aux pages d'artifact. L'icône Arsenal peut donc ouvrir `ouvrir.html` dans Safari : la page lit le GPS (6 s au plus), puis ouvre Arsenal avec `#gps-<lat×1e6>-<lon×1e6>-<précision m>-<heure s>` (« n » = négatif). Sans position, Arsenal s'ouvre quand même. `?d=essai` ouvre la copie d'essai. L'icône officielle (`arsenal/arsenal.mobileconfig`, page « Installer Arsenal ») ouvre cette page.
+L'app Claude refuse la position aux pages d'artifact. L'icône Arsenal peut donc ouvrir `ouvrir.html` dans Safari : la page lit le GPS (6 s au plus), puis affiche le bouton « Ouvrir Arsenal » (iOS exige un toucher pour passer à l'app Claude) qui porte `#gps-<lat×1e6>-<lon×1e6>-<précision m>-<heure s>` (« n » = négatif). Sans position, Arsenal s'ouvre quand même. `?d=essai` ouvre la copie d'essai. L'icône officielle (`arsenal/arsenal.mobileconfig`, page « Installer Arsenal ») ouvre cette page.
