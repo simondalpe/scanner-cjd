@@ -60,7 +60,9 @@ const $=s=>document.getElementById(s);
 // mode selon l'écran d'Arsenal qui a ouvert le scanner : panier (défaut), inv = inventaire, rep = réparation, env = envoi d'une réquisition
 const MODE=({inv:'inv',rep:'rep',env:'env'})[new URLSearchParams(location.search).get('m')]||'pan';
 const MT={pan:['Scanner','Envoyer au panier'],inv:['Inventaire','Envoyer à l\'inventaire'],rep:['Réparation','Envoyer en réparation'],env:['Envoi','Envoyer à la réquisition']}[MODE];
-const KEY=MODE==='pan'?'scj-codes':'scj-codes-'+MODE;
+// inspection au scan (?m=inv&t=svc) : même retour vers Arsenal que l'inventaire, mais ses propres mots et sa propre liste
+const SVC=MODE==='inv'&&new URLSearchParams(location.search).get('t')==='svc'; if(SVC) MT.splice(0,2,'Inspection','Envoyer à l\'inspection');
+const KEY=MODE==='pan'?'scj-codes':'scj-codes-'+MODE+(SVC?'-svc':'');
 const vid=$('vid'), ov=$('ov'), ox=ov.getContext('2d');
 let codes=[]; try{ codes=JSON.parse(localStorage.getItem(KEY)||'[]'); }catch(e){} document.querySelector('header b').textContent=MT[0];
 try{ $('dest').value=localStorage.getItem('scj-dest2')||'arsenal'; }catch(e){}
